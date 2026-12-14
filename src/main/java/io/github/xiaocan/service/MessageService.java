@@ -12,6 +12,7 @@ import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+import org.springframework.web.util.HtmlUtils;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -68,23 +69,23 @@ public class MessageService {
      */
     public static final String DEFAULT_BODY_TEMPLATE =
             """
-            <div style="border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+            <div class="xiaocan-push-card" style="background-color:#fff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;margin:0 0 6px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
               <div style="height:4px;background:linear-gradient(90deg,#4f6ef7,#a78bfa,#f472b6);"></div>
-              <div style="padding:16px;">
-                <table cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;margin-bottom:12px;"><tr>
+              <div style="padding:12px;">
+                <table cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;margin-bottom:8px;"><tr>
                   <td style="vertical-align:top;padding:0;padding-right:12px;">
                     <img src="${图标}" width="48" height="48" style="display:block !important;max-width:48px !important;width:48px !important;height:48px !important;margin:0 !important;border-radius:8px !important;object-fit:cover !important;" />
                   </td>
                   <td style="vertical-align:top;padding:0;">
-                    <div style="font-size:16px;font-weight:700;color:#1a1a2e;margin-bottom:6px;line-height:1.4;">${店铺}</div>
+                    <div class="xiaocan-push-title" style="font-size:16px;font-weight:700;color:#1a1a2e;margin-bottom:6px;line-height:1.4;">${店铺}</div>
                     <div>
                       <span style="display:inline-block;font-size:11px;color:#856404;background:#fff3cd;border-radius:999px;padding:2px 8px;">${平台}</span>
                       <span style="display:inline-block;font-size:11px;color:#7c3aed;background:#f3e8ff;border-radius:999px;padding:2px 8px;margin-left:4px;">${门店类型}</span>
-                      <span style="display:inline-block;font-size:11px;color:#9ca3af;margin-left:6px;">📍 ${距离} · ${地址}</span>
+                      <span class="xiaocan-push-location" style="display:inline-block;font-size:11px;color:#6b7280;margin-left:6px;">📍 ${距离} · ${地址}</span>
                     </div>
                   </td>
                 </tr></table>
-                <div style="border-top:1px solid #f3f4f6;padding-top:10px;margin-bottom:8px;">
+                <div class="xiaocan-push-divider" style="border-top:1px solid #f3f4f6;padding-top:8px;">
                   <span style="display:inline-block;font-size:12px;color:#92400e;background:#fef3c7;border-radius:999px;padding:3px 8px;white-space:nowrap;">🏷️ ${规则}</span>
                   <span style="display:inline-block;font-size:12px;color:#6b7280;background:#f3f4f6;border-radius:999px;padding:3px 8px;margin-left:4px;white-space:nowrap;">🕐 ${开始时间}-${结束时间}</span>
                   <span style="display:inline-block;font-size:12px;color:#166534;background:#dcfce7;border-radius:999px;padding:3px 8px;margin-left:4px;white-space:nowrap;">📦 ${库存}</span>
@@ -93,9 +94,21 @@ public class MessageService {
               </div>
             </div>
             """;
-    String IFRAME_BODY = """
-                <iframe src="${WEB_URL}/s/${TOKEN}/${MSG_ID}" width="100%" height="1000px" frameborder="0" allowfullscreen></iframe>
-                """;
+    private static final String DARK_MODE_STYLES = """
+            <style>
+              @media (prefers-color-scheme: dark) {
+                .xiaocan-push-card { background-color: #171b26 !important; border-color: #394151 !important; }
+                .xiaocan-push-title { color: #f3f4f6 !important; }
+                .xiaocan-push-location { color: #aeb7c7 !important; }
+                .xiaocan-push-divider { border-color: #394151 !important; }
+              }
+            </style>
+            """;
+    private static final String DETAILS_LINK_TEMPLATE = """
+            <div style="margin:0 0 8px;">
+              <a href="%s" target="_blank" rel="noopener noreferrer" style="display:inline-block;background-color:#eef2ff;color:#3730a3;border-radius:8px;padding:6px 10px;font-size:14px;font-weight:600;">查看推送详情</a>
+            </div>
+            """;
     /**
      * 合并发送时的 summary 模板
      */
@@ -196,14 +209,11 @@ public class MessageService {
         Long msgId = messageBatchRecordService.recordBatch(batch.userId, batchIds);
 
         // 合并所有消息内容
-        String body;
-        if (StringUtils.hasText(systemConfig.getWebUrl())) {
-            log.info("使用iframe方式发送消息 msgId:{} webUrl:{}", msgId, systemConfig.getWebUrl());
-            body = IFRAME_BODY.replace("${WEB_URL}", systemConfig.getWebUrl())
-                    .replace("${TOKEN}", batch.token)
-                    .replace("${MSG_ID}", String.valueOf(msgId));
-        }else{
-            body = String.join("<br/><br/>", batch.messageParts);
+        String body = DARK_MODE_STYLES + String.join("", batch.messageParts);
+        String webUrl = systemConfig.getWebUrl();
+        if (StringUtils.hasText(webUrl) && StringUtils.hasText(batch.token)) {
+            String detailsUrl = webUrl.strip().replaceFirst("/+$", "") + "/s/" + batch.token + "/" + msgId;
+            body = DETAILS_LINK_TEMPLATE.formatted(HtmlUtils.htmlEscape(detailsUrl)) + body;
         }
 
         String summary = buildMergedSummary(batch);
