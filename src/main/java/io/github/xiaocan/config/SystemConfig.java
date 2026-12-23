@@ -16,11 +16,24 @@ public class SystemConfig {
      */
     private String webUrl;
 
+    /**
+     * 接收系统通知的 SPT
+     */
+    private String spt;
+
     public String getWebUrl() {
         return webUrl;
     }
 
     public void setWebUrl(String webUrl) {
         this.webUrl = webUrl;
+    }
+
+    public String getSpt() {
+        return spt;
+    }
+
+    public void setSpt(String spt) {
+        this.spt = spt;
     }
 }

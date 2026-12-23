@@ -115,6 +115,19 @@ public class MessageService {
     private static final String MERGED_SUMMARY_TEMPLATE = "${类型}共有${数量}个新返现活动";
 
     /**
+     * 异步向配置的系统 SPT 发送通知。
+     *
+     * @param content 消息内容
+     * @param summary 消息摘要
+     */
+    public void sendSystemMessage(String content, String summary) {
+        String spt = systemConfig.getSpt();
+        if (StringUtils.hasText(spt)) {
+            scheduler.execute(() -> sptService.sendMessage(spt.strip(), content, summary));
+        }
+    }
+
+    /**
      * 将消息加入缓冲队列，延迟1分钟后按 spt + MonitorTypeEnums 分组合并发送。
      *
      * @param notifyConfig   监控配置

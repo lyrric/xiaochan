@@ -30,6 +30,7 @@ mybatis-plus:
 
 system:
   web-url: ${SYSTEM_WEB_URL:} # web url，末尾不带 /
+  spt: ${SYSTEM_SPT:} # 接收系统通知的 SPT
 
 proxy:
   xiequ:

@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -177,21 +178,38 @@ public class XiaoChanServiceImpl implements XiaoChanService {
     /**
      * 被封禁的时间戳，null表示未被封禁
      */
-    private volatile Long blockedTime = null;
+    private Long blockedTime;
 
     /**
      * 是否处于封禁状态，距封禁超过10分钟则自动解封
      */
-    private boolean isBlocked() {
-        Long time = blockedTime;
-        if (time == null) {
+    private synchronized boolean isBlocked() {
+        if (blockedTime == null) {
             return false;
         }
-        if (System.currentTimeMillis() - time > BLOCK_COOLDOWN_MILLIS) {
-            blockedTime = null;
+        if (System.currentTimeMillis() - blockedTime > BLOCK_COOLDOWN_MILLIS) {
+            updateBlockedTime(false);
             return false;
         }
         return true;
+    }
+
+    /**
+     * 更新时间戳，并在值变化时发送系统通知。
+     *
+     * @param blocked 是否记录封禁，冷却结束时传 false
+     */
+    private synchronized void updateBlockedTime(boolean blocked) {
+        Long time = blocked ? System.currentTimeMillis() : null;
+        if (Objects.equals(blockedTime, time)) {
+            return;
+        }
+        blockedTime = time;
+        if (blocked) {
+            messageService.sendSystemMessage("小蚕直连请求返回 403，已记录封禁时间。", "小蚕直连封禁");
+        } else {
+            messageService.sendSystemMessage("小蚕直连冷却期结束，已重新允许直连请求。", "小蚕直连冷却结束");
+        }
     }
 
 
@@ -258,7 +276,7 @@ public class XiaoChanServiceImpl implements XiaoChanService {
                         platforms, categories, onlyAvailable);
             } catch (Exception e) {
                 if (StringUtils.contains(StringUtils.deleteWhitespace(e.getMessage()), "状态码错误:403")) {
-                    blockedTime = System.currentTimeMillis();
+                    updateBlockedTime(true);
                 }
                 log.error("搜索小蚕门店时发生错误 {}", e.getMessage());
             }
@@ -326,7 +344,7 @@ public class XiaoChanServiceImpl implements XiaoChanService {
                 return XiaochanHttp.getList(dto);
             }catch (Exception e){
                 if (StringUtils.contains(StringUtils.deleteWhitespace(e.getMessage()), "状态码错误:403")) {
-                    blockedTime = System.currentTimeMillis();
+                    updateBlockedTime(true);
                 }
                 log.error("请求小产列表时发生错误 {}",e.getMessage());
             }
